@@ -96,7 +96,10 @@ WP.shapes.fparch={n:'양피지',s:[260,200],box:'parch'};
 let n=0;WP.newId=()=>'o'+Date.now().toString(36)+(n++).toString(36);
 WP.fitText=(o,W)=>{const r=WP.textArt(o);o.size=Math.max(14,Math.min(150,o.size*W/r.w));const q=WP.textArt(o);o.w=q.w;o.h=q.h;return o;};
 WP.tplGroups=['전체','동그라미','세로','길','칸'];const GQ={note:'세로',pencil:'세로',house:'세로',diary:'세로',road:'길',train:'길',cards:'칸',week:'칸',month:'칸',empty:'빈 종이'};WP.tplIn=g=>TT.filter(t=>g==='전체'||(GQ[t.id]||'동그라미')===g||(t.id==='empty'&&g==='전체'));
+/* 학년에 맞추기: 1·2학년은 13시를 1시로 쓰고 글 칸을 두 줄로 넓힌다. 5·6학년은 줄을 하나 늘린다 */
+WP.bands=[['1','1·2학년'],['3','3·4학년'],['5','5·6학년']];
+WP.forBand=(objs,band)=>{for(const o of objs){if(band==='1'&&WP.isPlan(o))o.h12=true;if(o.type==='memo'&&['num','check','bucket','rank','lines'].includes(o.kind)){const n=o.count||3;if(band==='1'){o.count=2;o.size=36;}else if(band==='5'&&n===3&&o.h>=215)o.count=4;}}return objs;};
 WP.makeTemplate=id=>{const t=TT.find(x=>x.id===id)||TT[0];L=[];t.fn();const out=L;L=null;for(const o of out){o.id=WP.newId();o.tpl=1;o.rot=o.rot||0;if(o.type==='text'){if(o.fit){o.fitW=o.fitAll||o.fit;WP.fitText(o,o.fitW);delete o.fit;delete o.fitAll;}else{const r=WP.textArt(o);o.w=r.w;o.h=r.h;}}}return out;};
 WP.templateFonts=['round','hanbit','mong','clear','eraser','hand','pixel'];
-WP.blankDoc=()=>({v:1,template:'empty',plan:[],week:{},month:{},inks:{},who:{grade:'',cls:'',num:'',name:''},objs:[],mine:[],title:''});
+WP.blankDoc=()=>({v:1,template:'empty',band:'3',plan:[],week:{},month:{},inks:{},who:{grade:'',cls:'',num:'',name:''},objs:[],mine:[],title:''});
 })();

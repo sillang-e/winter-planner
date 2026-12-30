@@ -17,9 +17,10 @@ const fold=UI.fold=(k,html)=>S.fold[k]?html():`<button class="btn more" data-do=
 A.fold=e=>{S.fold[e.dataset.v]=1;UI.panel();UI.insp(true);};
 const tabs=(k,L)=>`<div class="tabs">${L.map(([v,n])=>`<button class="${(S[k]||L[0][0])===v?'on':''}" data-do="tab" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;A.tab=e=>{S[e.dataset.k]=e.dataset.v;S.fold={};UI.panel();$('#panel').scrollTop=0;};
 /* ---------- 도안 ---------- */
-const thumbs={};
-UI.thumb=async t=>{if(thumbs[t.id])return thumbs[t.id];await Promise.all(WP.templateFonts.map(WP.loadFont));const d=WP.blankDoc();d.plan=WP.plan.sample();d.objs=WP.makeTemplate(t.id);return thumbs[t.id]=WP.makeCanvas(WP.pageNodes(d),360).toDataURL('image/png');};
-const thumbImg=t=>`<img data-thumb="${t.id}" alt="${esc(t.name)} 미리보기" ${thumbs[t.id]?`src="${thumbs[t.id]}"`:''}>`;
+const thumbs={};/* 첫 화면에서는 고른 학년, 작품을 만드는 동안에는 그 작품의 학년 */
+UI.band=()=>$('#galw')?S.band||'3':S.doc.band||'3';const H12=()=>S.doc.objs.some(o=>o.h12);
+UI.thumb=async t=>{const B=UI.band(),K=t.id+B;if(thumbs[K])return thumbs[K];await Promise.all(WP.templateFonts.map(WP.loadFont));const d=WP.blankDoc();d.plan=WP.plan.sample(B);d.objs=WP.forBand(WP.makeTemplate(t.id),B);return thumbs[K]=WP.makeCanvas(WP.pageNodes(d),360).toDataURL('image/png');};
+const thumbImg=t=>`<img data-thumb="${t.id}" alt="${esc(t.name)} 미리보기" ${thumbs[t.id+UI.band()]?`src="${thumbs[t.id+UI.band()]}"`:''}>`;
 UI.fillThumbs=async()=>{for(const im of document.querySelectorAll('img[data-thumb]:not([src])')){const t=WP.templates.find(x=>x.id===im.dataset.thumb);try{const u=await UI.thumb(t);document.querySelectorAll(`img[data-thumb="${t.id}"]`).forEach(x=>x.src=u);}catch(e){console.error(e);}await new Promise(r=>setTimeout(r));}};
 const tc=t=>`<button class="cell tplthumb ${S.doc.template===t.id?'on':''}" data-do="tpl" data-v="${t.id}">${thumbImg(t)}<span>${t.name}</span></button>`;
 const gb=(d,g)=>`<div class="tabs small">${WP.tplGroups.map(k=>`<button class="${(g||'전체')===k?'on':''}" data-do="${d}" data-v="${k}">${k}</button>`).join('')}</div>`;UI.groupBar=gb;
@@ -30,11 +31,11 @@ A.tpl=e=>{const id=e.dataset.v,mine=userAdded();if(!mine.length)return UI.applyT
 A.tplgo=e=>{UI.close();UI.applyTpl(e.dataset.v,e.dataset.k==='1');};
 const filled=o=>o.ink||o.body||(o.items||[]).some(Boolean)||!o.tpl;
 /* 도안을 바꿔도 학생이 쓴 내용은 새 도안의 같은 자리로 옮긴다 */
-UI.carry=(old,id,keep)=>{const objs=WP.makeTemplate(id),os=old.objs;
+UI.carry=(old,id,keep)=>{const objs=WP.forBand(WP.makeTemplate(id),old.band),os=old.objs;
   const ot=os.find(o=>o.role==='title'),nt=objs.find(o=>o.role==='title');if(ot&&nt&&!ot.tpl&&ot.text&&ot.text!==WP.titleOf(old.template)){nt.text=ot.text;delete nt.tpl;WP.fitText(nt,nt.fitW||560);const mx=(nt.fitW||560)*.2;if(nt.h>mx+60)WP.fitText(nt,nt.w*(mx+60)/nt.h);}
   const om=os.filter(o=>o.role==='memo'&&filled(o)),nm=objs.filter(o=>o.role==='memo'),rest=[];
   om.forEach((o,i)=>{const n=nm[i];if(n){for(const k of['title','body','items','count','kind','mode','to','from','rule','ink'])if(o[k]!==undefined)n[k]=o[k];delete n.tpl;}else rest.push(Object.assign({},o,{id:WP.newId(),u:1,tpl:undefined,x:420,y:1000-rest.length*30}));});
-  const oc=os.find(WP.isPlan),nc=objs.find(WP.isPlan),inks=Object.assign({},old.inks);if(oc&&nc)for(const k of['labels','icons','lines','ym'])if(oc[k]!==undefined)nc[k]=oc[k];
+  const oc=os.find(WP.isPlan),nc=objs.find(WP.isPlan),inks=Object.assign({},old.inks);if(oc&&nc)for(const k of['labels','icons','lines','ym','h12'])if(oc[k]!==undefined)nc[k]=oc[k];
   for(const o of os)if(o.type==='plan'&&WP.forms[o.form].cell){if(o.ink)inks[WP.inkKey(o)]=o.ink;else delete inks[WP.inkKey(o)];}for(const o of objs)if(o.type==='plan'&&inks[WP.inkKey(o)])o.ink=inks[WP.inkKey(o)];
   const add=keep?os.filter(o=>!o.tpl&&(o.u||o.type==='draw')&&!o.role).map(o=>Object.assign({},o)):[];
   return Object.assign({},old,{template:id,inks,objs:objs.concat(rest,add)});};
@@ -43,15 +44,15 @@ UI.applyTpl=async(id,keep)=>{UI.busy(true);try{await Promise.all(WP.templateFont
   if(S.mode==='draw')ED.mode('select');S.sel.clear();S.cur=null;S.doc=UI.carry(S.doc,id,keep);ED.render();ED.commit();UI.panel();UI.insp(true);UI.toast('도안을 바꿨어요.','되돌리기',ED.undo);};
 /* ---------- 시간 ---------- */
 const KC={sleep:['잠','#8FB8DE'],study:['공부','#F2B63E'],move:['운동','#8CC48A'],free:['노는 시간','#EE9A88'],etc:['나머지','#C9B9A0']},kc=n=>KC[WP.kindOf(n)][1];
-const times=(cur,none)=>Array.from({length:48},(_,i)=>`<option value="${i}" ${i===cur?'selected':''}>${i<24?'오전':'오후'} ${WP.plan.fmt(i)}</option>`).join('');
+const times=(cur,h=H12())=>Array.from({length:48},(_,i)=>`<option value="${i}" ${i===cur?'selected':''}>${WP.plan.fmt(i,h)}</option>`).join('');
 P.plan=()=>{const pl=S.doc.plan,gaps=WP.plan.gaps(pl),full=pl.reduce((a,x)=>a+x.n,0);
   const rows=pl.map(a=>({s:a.s,a})).concat(pl.length?gaps.map(g=>({s:g.s,g})):[]).sort((x,y)=>x.s-y.s),r=WP.review(pl);
   if(!S.doc.objs.some(WP.isDay))return`<h2>시간</h2><p class="hint">하루 계획표를 골라요.</p><div class="grid2">${['circle',...Object.keys(WP.forms).filter(k=>!WP.forms[k].cell)].map(k=>`<button class="cell" style="height:104px" data-do="addday" data-v="${k}">${UI.formPic(k)}<span>${k==='circle'?'동그라미':WP.forms[k].n}</span></button>`).join('')}</div>`;
   return`<h2>시간</h2><button class="big" data-do="actadd">할 일 넣기</button>
-  ${rows.map(({a,g})=>g?`<button class="act gapact acth" data-do="gapfill" data-s="${g.s}" data-n="${g.n}"><span><b>빈 시간</b><small>${WP.plan.fmt(g.s)} ~ ${WP.plan.fmt(g.s+g.n)}</small></span><em>${WP.plan.dur(g.n)}</em></button>`:actRow(a)).join('')}
+  ${rows.map(({a,g})=>g?`<button class="act gapact acth" data-do="gapfill" data-s="${g.s}" data-n="${g.n}"><span><b>빈 시간</b><small>${WP.plan.range(g.s,g.s+g.n,H12())}</small></span><em>${WP.plan.dur(g.n)}</em></button>`:actRow(a)).join('')}
   ${pl.length?`<h3>모두 더하면</h3><div class="rev">${Object.entries(KC).map(([k,[n,c]])=>r[k]?`<span>${n}</span><i style="width:${r[k]/48*100}%;background:${c}"></i><span>${WP.plan.dur(r[k])}</span>`:'').join('')}${full<48?`<span>빈 시간</span><i style="width:${(48-full)/48*100}%;background:#ddd"></i><span>${WP.plan.dur(48-full)}</span>`:''}</div>`:''}
   <div class="grid2" style="margin-top:14px"><button class="btn" data-do="sample">예시 넣기</button><button class="btn" data-do="planclear" ${pl.length?'':'disabled'}>모두 비우기</button></div>`;};
-function actRow(a){const op=S.act===a.id,L=iconList(),n=S.fold.ic?L.length:9;return`<div class="act ${op?'open':''}" data-act="${a.id}"><button class="acth" data-do="act" data-v="${a.id}" aria-expanded="${op}"><span style="display:contents">${(a.icon?ico(a.icon,34):'<svg></svg>').replace('<svg','<svg style="background:'+kc(a.name)+'55"')}</span><span class="grow"><b>${esc(a.name)||'이름 없음'}</b><small>${WP.plan.fmt(a.s)} ~ ${WP.plan.fmt(a.s+a.n)}</small></span><em>${WP.plan.dur(a.n)}</em></button>
+function actRow(a){const op=S.act===a.id,L=iconList(),n=S.fold.ic?L.length:9;return`<div class="act ${op?'open':''}" data-act="${a.id}"><button class="acth" data-do="act" data-v="${a.id}" aria-expanded="${op}"><span style="display:contents">${(a.icon?ico(a.icon,34):'<svg></svg>').replace('<svg','<svg style="background:'+kc(a.name)+'55"')}</span><span class="grow"><b>${esc(a.name)||'이름 없음'}</b><small>${WP.plan.range(a.s,a.s+a.n,H12())}</small></span><em>${WP.plan.dur(a.n)}</em></button>
   ${op?`<div class="actb"><input type="text" data-aname="${a.id}" value="${esc(a.name)}" maxlength="16" aria-label="할 일">
    <div class="row" style="margin-top:8px;flex-wrap:nowrap"><select data-as="${a.id}" aria-label="시작">${times(a.s)}</select><span>~</span><select data-ae="${a.id}" aria-label="끝">${times(WP.plan.md(a.s+a.n))}</select></div>
    <div class="icons" style="margin-top:10px">${[...new Set([a.icon,...L])].filter(Boolean).slice(0,n).map(i=>`<button data-do="aicon" data-v="${i}" class="${a.icon===i?'on':''}" aria-label="${WP.stk[i].name}">${ico(i,36)}</button>`).join('')}<button data-do="aicon" data-v="" class="${a.icon?'':'on'}">없음</button>${S.fold.ic?'':'<button data-do="fold" data-v="ic">더</button>'}</div>
@@ -60,7 +61,7 @@ const iconList=n=>{const base=[...new Set(WP.acts.map(a=>a[1]))],ex=['cat','robo
 const plan=(pl,o)=>{ED.set({plan:pl});ED.commit();UI.panel();if(o)$(`[data-act="${o}"]`)?.scrollIntoView({block:'nearest'});};
 const lostMsg=l=>{if(l.length)UI.toast(`‘${l.map(x=>x.name).join(', ')}’ 시간이 덮였어요.`,'되돌리기',ED.undo);};
 A.act=e=>{S.act=S.act===e.dataset.v?null:e.dataset.v;S.fold.ic=0;UI.panel();};
-A.sample=()=>{const go=()=>{S.act=null;plan(WP.plan.sample());UI.close();};S.doc.plan.length?UI.confirm('예시로 바꿀까요?','지금 쓴 시간은 사라져요.','바꾸기',go):go();};
+A.sample=()=>{const go=()=>{S.act=null;plan(WP.plan.sample(S.doc.band));UI.close();};S.doc.plan.length?UI.confirm('예시로 바꿀까요?','지금 쓴 시간은 사라져요.','바꾸기',go):go();};
 A.planclear=()=>{S.act=null;plan([]);UI.toast('비웠어요.','되돌리기',ED.undo);};
 A.actadd=()=>pickAct();A.gapfill=e=>pickAct(+e.dataset.s,+e.dataset.n);
 const acts=L=>L.map(([a,i])=>`<button class="cell" style="height:88px" data-do="actpick" data-v="${a}" data-i="${i}">${ico(i,46).replace('<svg','<svg width="48" height="48"')}<span>${a}</span></button>`).join('');
@@ -76,8 +77,8 @@ A.asplit=()=>{const a=cur(),h=Math.ceil(a.n/2),b=Object.assign({},a,{id:WP.plan.
 A.amerge=()=>{const pl=WP.plan.sort(S.doc.plan),a=cur(),b=pl[(pl.indexOf(a)+1)%pl.length];if(b===a||WP.plan.md(b.s)!==WP.plan.md(a.s+a.n))return UI.toast('뒤에 붙은 할 일이 없어요.');plan(pl.filter(x=>x!==b).map(x=>x===a?Object.assign({},a,{n:a.n+b.n}):x),a.id);};
 /* 시작을 멀리 옮기면 끝 시간도 함께 옮겨서 하루를 통째로 덮어쓰지 않게 한다 */
 UI.setTime=(id,s,e,ch)=>{const a=S.doc.plan.find(x=>x.id===id);let n=WP.plan.md(e-s)||48;if(ch==='s'&&n>a.n+8)n=a.n;if(ch==='e'&&n>30&&a.n<=16){n=a.n;s=WP.plan.md(e-n);}const r=WP.plan.put(S.doc.plan,Object.assign({},a,{s,n}));plan(r.acts,id);lostMsg(r.lost);};
-A.addday=e=>{const k=e.dataset.v,c=S.doc.objs.find(WP.isPlan);if(c){ED.select([c.id]);UI.A.form(e);UI.panel();return;}if(k==='circle')return A.addclock();ED.add({type:'plan',role:'clock',form:k,x:420,y:560,w:480,h:560});UI.panel();};
-A.addclock=()=>{const w=560;ED.add({type:'clock',role:'clock',face:'classic',x:420,y:540,w,h:WP.clockBox('classic',w).h});};
+A.addday=e=>{const k=e.dataset.v,c=S.doc.objs.find(WP.isPlan);if(c){ED.select([c.id]);UI.A.form(e);UI.panel();return;}if(k==='circle')return A.addclock();ED.add({type:'plan',role:'clock',h12:S.doc.band==='1',form:k,x:420,y:560,w:480,h:560});UI.panel();};
+A.addclock=()=>{const w=560;ED.add({type:'clock',h12:S.doc.band==='1',role:'clock',face:'classic',x:420,y:540,w,h:WP.clockBox('classic',w).h});};
 /* ---------- 글: 칸과 글자 ---------- */
 const TX=[['색칠 글자',{font:'hanbit',style:'outline',size:80,ow:2.2}],['검정 글자',{font:'round',style:'solid',size:58}],['손글씨',{font:'hand',style:'solid',size:40}],['휜 글자',{font:'mong',style:'outline',size:70,curve:'arc',bend:45,ow:2}],['풍선 글자',{font:'mong',style:'balloon',size:78,ow:2.4}],['두 겹 글자',{font:'hanbit',style:'double',size:72,ow:2.6}],['입체 글자',{font:'eraser',style:'block',size:74,ow:2.6}],['물결 글자',{font:'clear',style:'outline',size:70,curve:'wave',bend:45,ow:2}],['리본 글자',{font:'round',style:'outline',size:52,deco:'ribbon',ow:2}],['말풍선 글자',{font:'kid',style:'solid',size:38,deco:'bubble'}],['게임 글자',{font:'pixel',style:'outline',size:60,ow:2.4}]];
 const kindCell=([k,n])=>{const o={type:'memo',kind:k,shape:{bubble:'bubble',letter:'letter',blank:'sticky',title:'ribbon',free:'none'}[k]||'round',w:210,h:k==='title'?70:130,title:'제목',titleSize:30,items:[],count:3};if(k==='free'){o.body='글';o.size=34;}return`<button class="cell" style="height:104px" data-do="addmemo" data-v="${k}">${art(WP.memoArt(o).nodes,210,k==='title'?70:130,108,68)}<span>${n}</span></button>`;};

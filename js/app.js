@@ -15,17 +15,18 @@ const save=async()=>{clearTimeout(tm);if(!dirty||!S.wid)return;dirty=false;const
   const ok=await ST.put({id:S.wid,time:Date.now(),doc,thumb:th});ST.ls('last',S.wid);if(!dirty){ST.ls('rescue',null);mark(ok?'저장됨':'저장 안 됨');}};
 const touch=()=>{dirty=true;mark('저장 중');clearTimeout(tm);tm=setTimeout(()=>(window.requestIdleCallback||setTimeout)(save),700);};
 const rescue=()=>{if(dirty&&S.wid){ST.ls('rescue',{id:S.wid,time:Date.now(),doc:S.doc});ST.ls('last',S.wid);save();}};addEventListener('pagehide',rescue);document.addEventListener('visibilitychange',()=>{if(document.hidden)rescue();});UI.saveNow=async()=>{dirty=true;tht=0;await save();};
-const session=v=>{try{if(v)sessionStorage.setItem('wp.on','1');return sessionStorage.getItem('wp.on');}catch(e){return null;}};
-const start=(doc,id)=>{S.wid=id||('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));S.touched={};S.act=null;th='';tht=0;ED.load(doc);dirty=true;touch();session(1);UI.rail();UI.panel();UI.insp(true);ED.fit();WP.ready(doc).catch(()=>{});};
+const session=v=>{try{if(v)sessionStorage.setItem('wp.on',v);return sessionStorage.getItem('wp.on');}catch(e){return null;}};
+const start=(doc,id)=>{S.wid=id||('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));S.touched={};S.act=null;th='';tht=0;ED.load(doc);dirty=true;touch();session(S.wid);UI.rail();UI.panel();UI.insp(true);ED.fit();WP.ready(doc).catch(()=>{});};
 /* ---------- 첫 화면 ---------- */
-UI.gallery=async first=>{const last=first&&(await ST.all())[0];S.eg=S.eg===undefined?true:S.eg;S.must=!!first&&!S.wid;const g=t=>`<button class="cell" data-do="begin" data-v="${t.id}"><img data-thumb="${t.id}" alt=""><span>${t.name}</span></button>`;UI.gal=g;UI.dialog(`<div class="mh"><h2>도안</h2>${UI.groupBar('ggrp')}<span class="grow"></span><div class="tabs" style="margin:0;width:230px"><button class="${S.eg?'on':''}" data-do="eg" data-v="1">예시 있음</button><button class="${S.eg?'':'on'}" data-do="eg" data-v="">빈칸</button></div><button class="btn" data-do="openfile">작품 파일 열기</button>${S.must?'':'<button class="x" style="margin:0" data-do="close" aria-label="닫기">×</button>'}</div><div class="mb">
+UI.gallery=async first=>{const last=first&&(await ST.all())[0];S.eg=S.eg===undefined?true:S.eg;S.band=S.band||'3';S.must=!!first&&!S.wid;const g=t=>`<button class="cell" data-do="begin" data-v="${t.id}"><img data-thumb="${t.id}" alt=""><span>${t.name}</span></button>`;UI.gal=g;UI.dialog(`<div class="mh"><h2>도안</h2>${UI.groupBar('ggrp')}<span class="grow"></span><div class="tabs small">${WP.bands.map(([k,n])=>`<button class="${S.band===k?'on':''}" data-do="band" data-v="${k}">${n}</button>`).join('')}</div><div class="tabs small"><button class="${S.eg?'on':''}" data-do="eg" data-v="1">예시 있음</button><button class="${S.eg?'':'on'}" data-do="eg" data-v="">빈칸</button></div><button class="btn" data-do="openfile">작품 파일 열기</button>${S.must?'':'<button class="x" style="margin:0" data-do="close" aria-label="닫기">×</button>'}</div><div class="mb">
   ${last?`<div class="work" style="max-width:520px;margin-bottom:14px">${last.thumb&&/^data:image\/png;base64,/.test(last.thumb)?`<img src="${esc(last.thumb)}" alt="">`:''}<div class="grow"><b>${last.doc.title?esc(last.doc.title):'하던 작품'}</b><small>${new Date(last.time).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></div><button class="big" style="width:auto;margin:0 0 4px;padding:8px 24px" data-do="openwork" data-v="${esc(last.id)}">이어서 하기</button></div>`:''}
   <div id="galw"></div></div>`,'',true);S.gg='전체';galDraw(10);};
 const galDraw=n=>{const L=WP.tplIn(S.gg);$('#galw').innerHTML=`<div class="gal">${L.slice(0,n).map(UI.gal).join('')}</div>${L.length>n?'<button class="btn more" data-do="galmore">더 보기</button>':''}`;UI.fillThumbs();};
 A.ggrp=e=>{S.gg=e.dataset.v;document.querySelectorAll('[data-do=ggrp]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.gg));galDraw(10);};
 A.galmore=()=>galDraw(99);
+A.band=e=>{S.band=e.dataset.v;ST.ls('band',S.band);document.querySelectorAll('[data-do=band]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.band));galDraw($('[data-do=galmore]')?10:99);};
 A.eg=e=>{S.eg=!!e.dataset.v;document.querySelectorAll('[data-do=eg]').forEach(b=>b.classList.toggle('on',!!b.dataset.v===S.eg));};
-A.begin=async e=>{const id=e.dataset.v;UI.busy(true);await Promise.all(WP.templateFonts.map(WP.loadFont));UI.busy(false);if(S.wid)await UI.saveNow();const d=WP.blankDoc();d.template=id;d.mine=S.doc.mine||[];d.plan=S.eg?WP.plan.sample():[];d.objs=WP.makeTemplate(id);UI.close();S.panel=id==='empty'?'stk':'plan';S.fold={};S.more=null;ED.mode('select');start(d);};
+A.begin=async e=>{const id=e.dataset.v;UI.busy(true);await Promise.all(WP.templateFonts.map(WP.loadFont));UI.busy(false);if(S.wid)await UI.saveNow();const d=WP.blankDoc();d.template=id;d.mine=S.doc.mine||[];d.band=S.band||'3';if(S.grade)d.who.grade=S.grade;d.plan=S.eg?WP.plan.sample(d.band):[];d.objs=WP.forBand(WP.makeTemplate(id),d.band);UI.close();S.panel=id==='empty'?'stk':'plan';S.fold={};S.more=null;ED.mode('select');start(d);};
 A.newwork=()=>UI.gallery(false);
 A.openwork=async e=>{const id=e.dataset.v;if(S.wid&&S.wid!==id)await UI.saveNow();const w=await ST.get(id);if(!w)return UI.toast('작품을 찾지 못했어요.');try{const d=ST.clean(w);await WP.ready(d).catch(()=>{});UI.close();ED.mode('select');start(d,id);UI.toast('열었어요.');}catch(x){UI.toast('열 수 없는 작품이에요.');}};
 A.delwork=e=>{const id=e.dataset.v;UI.confirm('삭제할까요?','되돌릴 수 없어요.','삭제',async()=>{await ST.del(id);UI.close();UI.panel();},true);};
@@ -70,7 +71,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   else if(t.id==='stq'){S.q=t.value;UI.stl();}
   else if(t.id==='wtitle')ED.set({title:t.value});});
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
-  if(d.prop){if(t.type==='checkbox'){ED.upd([...S.sel],{[d.prop]:t.checked});ED.commit();}else if(t.tagName==='SELECT'){if(/font/i.test(d.prop))await WP.loadFont(t.value).catch(()=>UI.toast('글꼴을 못 불러왔어요.'));ED.upd([...S.sel],{[d.prop]:t.value});ED.commit();if(d.prop==='kind'||d.prop==='deco')UI.insp(true);}else ED.commit();}
+  if(d.prop){if(t.type==='checkbox'){ED.upd([...S.sel],{[d.prop]:t.checked});ED.commit();if(d.prop==='h12'&&S.panel==='plan')UI.panel();}else if(t.tagName==='SELECT'){if(/font/i.test(d.prop))await WP.loadFont(t.value).catch(()=>UI.toast('글꼴을 못 불러왔어요.'));ED.upd([...S.sel],{[d.prop]:t.value});ED.commit();if(d.prop==='kind'||d.prop==='deco')UI.insp(true);}else ED.commit();}
   else if(d.item!==undefined||d.who||t.id==='wtitle')ED.commit();else if(d.aname)ED.commit();
   else if(d.field){const o=ED.selObjs()[0];ED.upd(o.id,{fields:Object.assign({grade:1,cls:1,num:1,name:1},o.fields,{[d.field]:t.checked?1:0})});ED.commit();UI.insp(true);}
   else if(d.as)UI.setTime(d.as,+t.value,+document.querySelector(`[data-ae="${d.as}"]`).value,'s');else if(d.ae)UI.setTime(d.ae,+document.querySelector(`[data-as="${d.ae}"]`).value,+t.value,'e');
@@ -114,9 +115,9 @@ ED.on(w=>{if(w==='ov'){fb();return;}if(w==='zoom'){$('#zoomv').textContent=Math.
   if(w.startsWith('time:')){const [t,x,y]=w.slice(5).split('|'),el=$('#timetip');el.hidden=!t;if(t){el.textContent=t;el.style.left=x+'px';el.style.top=y+'px';}}});
 addEventListener('error',e=>{if(e.message&&!/ResizeObserver/.test(e.message)){rescue();UI.toast('문제가 생겼어요. 새로고침해요.');}});
 /* ---------- 시작 ---------- */
-(async()=>{ED.init();mark('');UI.rail();UI.insp(true);ED.fit();
+(async()=>{/* 주소 끝에 ?grade=2 를 붙이면 그 학년으로 열린다 */const gr=(/[?&]grade=([1-6])(?!\d)/.exec(location.search)||[])[1];S.grade=gr||'';S.band=gr?(gr<3?'1':gr<5?'3':'5'):['1','3','5'].includes(ST.ls('band'))?ST.ls('band'):'3';ED.init();mark('');UI.rail();UI.insp(true);ED.fit();
   const r=ST.ls('rescue');if(r&&r.doc){const w=await ST.get(r.id);if(!w||w.time<r.time)await ST.put({id:r.id,time:r.time,doc:r.doc,thumb:w?w.thumb:''});ST.ls('rescue',null);}
-  const last=ST.ls('last'),w=session()&&last?await ST.get(last):null;if(!w)UI.gallery(true); // 글꼴을 받는 동안에도 첫 화면을 먼저 보여 준다
+  const last=session(),w=last?await ST.get(last):null;if(!w)UI.gallery(true); // 글꼴을 받는 동안에도 첫 화면을 먼저 보여 준다
   try{await Promise.all(['hanbit','round'].map(WP.loadFont));}catch(e){mark('글꼴 없음');UI.toast('글꼴을 못 불러왔어요. 새로고침해요.');}
   const lg=WP.textArt({text:'방학 계획표 만들기',font:'hanbit',size:40,style:'solid'});$('#logo').innerHTML=UI.art(lg.nodes.map(n=>Object.assign({},n,{f:'#fff',s:null})),lg.w,lg.h,lg.w*.72,lg.h*.72,2);
   if(w)try{const d=ST.clean(w);await WP.ready(d).catch(()=>{});start(d,last);return;}catch(e){console.warn(e);UI.gallery(true);}

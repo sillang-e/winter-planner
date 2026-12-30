@@ -113,4 +113,4 @@ input[type=text],input[type=search],select{min-height:48px;font-size:16px}input[
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #panel:has(~#insp:not([hidden])){visibility:hidden}
 .cm .chip{min-height:48px;min-width:52px;padding:6px 12px;font-size:15px}.cm .cats{display:flex;overflow-x:auto}
-.tabs.small button{font-size:14.5px;padding:0 4px}.mh .tabs.small{margin:0}.mh .tabs.small button{min-width:78px;font-size:16px}
+.tabs.small button{font-size:14.5px;padding:0 4px}.mh .tabs.small{margin:0}.mh .tabs.small button{min-width:66px;font-size:15.5px;white-space:nowrap}

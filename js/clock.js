@@ -5,7 +5,8 @@
 const N=48,md=v=>((v%N)+N)%N;let aid=0;
 const plan=WP.plan={N,md,
   uid:()=>'a'+Date.now().toString(36)+(aid++).toString(36),
-  fmt:q=>{q=md(q);return `${q>>1}시${q%2?' 30분':''}`;},
+  fmt:(q,h12,bare)=>{q=md(q);const h=q>>1;return `${h12?(bare?'':h<12?'오전 ':'오후 ')+((h+11)%12+1):h}시${q%2?' 30분':''}`;},
+  range:(a,b,h12)=>plan.fmt(a,h12)+' ~ '+plan.fmt(b,h12,h12&&(md(a)<24)===(md(b)<24)),
   dur:n=>`${n>>1?(n>>1)+'시간':''}${n>>1&&n%2?' ':''}${n%2?'30분':''}`||'0분',
   sort:a=>a.slice().sort((x,y)=>x.s-y.s),
   slots:a=>{const t=Array(N).fill(null);for(const x of a)for(let i=0;i<x.n;i++)t[md(x.s+i)]=x.id;return t;},
@@ -28,7 +29,10 @@ const plan=WP.plan={N,md,
       const r=acts.filter(x=>x!==a&&x!==nx);o.n=n;r.push(o);if(nx!==a){const m=Object.assign({},nx);if(touch){m.s=md(a.s+n);m.n=nx.n-(n-a.n);}r.push(m);}return plan.sort(r);}
     const pv=acts[(k-1+acts.length)%acts.length];if(pv!==a&&md(pv.s+pv.n)===a.s)return plan.drag(acts,pv.id,'e',to);
     const lim=pv===a?N:md(end-(pv.s+pv.n))||N;let n=md(end-to)||N;n=Math.max(1,Math.min(lim,n));if(Math.abs(n-a.n)>N/2)return acts;o.n=n;o.s=md(end-n);return plan.sort(acts.map(x=>x===a?o:x));},
-  sample:()=>[['잠자기','bed',44,18],['아침 식사','toast',14,2],['공부','pencil',16,4],['운동','soccer',20,3],['점심 식사','meal',23,3],['독서','book',26,3],['친구와 놀기','friends',29,5],['저녁 식사','bibimbap',34,3],['자유 시간','gamepad',37,4],['씻기','bath',41,3]].map(v=>({id:plan.uid(),name:v[0],icon:v[1],s:v[2],n:v[3]})),
+  /* 예시 시간: 1·2학년은 한 시간 단위로 짧게, 5·6학년은 더 촘촘하게 */
+  sample:band=>(band==='1'?[['잠자기','bed',42,20],['아침 식사','toast',14,2],['독서','book',16,4],['친구와 놀기','friends',20,4],['점심 식사','meal',24,2],['공부','pencil',26,4],['눈 놀이','snowman',30,6],['저녁 식사','bibimbap',36,2],['가족과 함께','family',38,2],['씻기','bath',40,2]]
+   :band==='5'?[['잠자기','bed',45,17],['아침 식사','toast',14,2],['수학 공부','abacus',16,3],['영어 공부','notebook',19,3],['운동','soccer',22,2],['점심 식사','meal',24,2],['독서','book',26,2],['학원','schoolbag',28,4],['친구와 놀기','friends',32,4],['저녁 식사','bibimbap',36,2],['숙제','todo',38,2],['취미 활동','paint',40,3],['씻기','bath',43,2]]
+   :[['잠자기','bed',44,18],['아침 식사','toast',14,2],['공부','pencil',16,4],['운동','soccer',20,3],['점심 식사','meal',23,3],['독서','book',26,3],['친구와 놀기','friends',29,5],['저녁 식사','bibimbap',34,3],['자유 시간','gamepad',37,4],['씻기','bath',41,3]]).map(v=>({id:plan.uid(),name:v[0],icon:v[1],s:v[2],n:v[3]})),
 };
 WP.acts=[['잠자기','bed'],['아침 식사','toast'],['점심 식사','meal'],['저녁 식사','bibimbap'],['씻기','bath'],['공부','pencil'],['독서','book'],['운동','soccer'],['학원','schoolbag'],['게임','gamepad'],['친구와 놀기','friends'],['휴식','snack'],['일어나기','alarm'],['수학 공부','abacus'],['영어 공부','notebook'],['숙제','todo'],['TV 보기','tv'],['가족과 함께','family'],['취미 활동','paint'],['집안일','housework'],['자유 시간','bigstar'],['악기 연습','piano'],['눈 놀이','snowman'],['산책','puppy']];
 /* ---------- 시계 옷(겉모양). 좌표는 시계 반지름 100 기준 ---------- */
@@ -94,7 +98,7 @@ WP.clockArt=(o,acts)=>{
     let th='';for(let i=0;i<48;i++){const a=i/48*TAU,q=i%12===0?0:i%2?.018:.032,x=Math.sin(a),y=-Math.cos(a);if(q)th+=`M${cx+.86*Rr*x} ${cy+.86*Rr*y}L${cx+(.86+q)*Rr*x} ${cy+(.86+q)*Rr*y}`;}p(th,'t');
     const act=o.lines===false?[]:acts,ed=new Set();for(const a of act)if(a.n<48){ed.add(a.s);ed.add(plan.md(a.s+a.n));}
     let d='';for(const q of ed){const a=q/48*TAU;d+=`M${cx} ${cy}L${cx+.86*Rr*Math.sin(a)} ${cy-.86*Rr*Math.cos(a)}`;}if(d)p(d);}));
-  const num=[];for(let i=0;i<24;i++){const a=i/24*TAU,big=i%6===0,r=.933*Rr,x=cx+r*Math.sin(a),y=cy-r*Math.cos(a);if(big)num.push(...WP.cap(lw,()=>C(x,y,.068*Rr)));num.push(...WP.label(String(i),'round',(big?.098:.074)*Rr,x,y,{}));}
+  const num=[];for(let i=0;i<24;i++){const a=i/24*TAU,big=i%6===0,r=.933*Rr,x=cx+r*Math.sin(a),y=cy-r*Math.cos(a);if(big)num.push(...WP.cap(lw,()=>C(x,y,.068*Rr)));num.push(...WP.label(String(o.h12?(i+11)%12+1:i),'round',(big?.098:.074)*Rr,x,y,{}));}
   out.push(...num);const small=[];
   if(o.lines!==false)for(const a of acts){const r=seat(a,Rr,o,k);out.push(...r.nodes.map(n=>Object.assign({},n,{c:WP.xf(n.c,[1,0,0,1,cx,cy])})));if(r.small&&(o.labels!==false))small.push([a,r.mid]);}
   out.push(...WP.cap(lw,()=>{C(cx,cy,.075*Rr);at(cx,cy,.05*Rr/100,0,()=>star(0,0,86,40),undefined);}));

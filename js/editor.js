@@ -135,7 +135,7 @@ function move(e){
     const by=new Map(act.L.map(o=>[o.id,o]));ED.upd([...by.keys()],o=>{const s=by.get(o.id);if(b.one)return{rot:norm(r)};const c=Math.cos(rad(del)),n=Math.sin(rad(del)),x=s.x-b.x,y=s.y-b.y;return{rot:norm((s.rot||0)+del),x:b.x+x*c-y*n,y:b.y+x*n+y*c};});checkOut();return;}
   if(act.k==='size'){resize(p,e);checkOut();return;}
   if(act.k==='clock'){const o=ED.get(act.o.id);if(!o)return;const q=toLocal(o,p.x,p.y),g=WP.clockGeom(o);if(o.flip)q.x=o.w-q.x;let a=Math.atan2(q.x-g.cx,-(q.y-g.cy));if(a<0)a+=Math.PI*2;const to=Math.round(a/(Math.PI*2)*48)%48,pl=WP.plan.drag(act.plan,act.id,act.edge,to);
-    if(JSON.stringify(pl)!==JSON.stringify(S.doc.plan))ED.set({plan:pl});emit('time:'+WP.plan.fmt(to)+'|'+e.clientX+'|'+e.clientY);return;}
+    if(JSON.stringify(pl)!==JSON.stringify(S.doc.plan))ED.set({plan:pl});emit('time:'+WP.plan.fmt(to,S.doc.objs.some(o=>o.h12))+'|'+e.clientX+'|'+e.clientY);return;}
 }
 const norm=r=>{r=((r+180)%360+360)%360-180;return Math.round(r*10)/10;};
 function resize(p,e){const {b,h}=act,a=rad(b.rot),c=Math.cos(a),s=Math.sin(a),lx=(p.x-b.x)*c+(p.y-b.y)*s,ly=-(p.x-b.x)*s+(p.y-b.y)*c,ex=h.includes('e')?1:h.includes('w')?-1:0,ey=h.includes('s')?1:h.includes('n')?-1:0;
