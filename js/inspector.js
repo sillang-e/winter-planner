@@ -1,0 +1,107 @@
+/* 고른 것 옆에 뜨는 버튼(다섯 개까지)과, ‘더 보기’를 눌렀을 때 왼쪽에 열리는 칸 */
+(function(){
+'use strict';const WP=window.WP,S=WP.S,ED=WP.ED,UI=WP.UI,A=UI.A,esc=UI.esc,$=s=>document.querySelector(s);
+const IC={up:'<rect x="3" y="3" width="13" height="13" rx="2"/><rect x="8" y="8" width="13" height="13" rx="2" class="hi"/>',down:'<rect x="8" y="8" width="13" height="13" rx="2" class="hi"/><rect x="3" y="3" width="13" height="13" rx="2" class="pa"/>',dup:'<rect x="3" y="7" width="11" height="14" rx="2"/><path d="M8 3h11a2 2 0 012 2v12M19 9v0"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',edit:'<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',pen:'<path d="M3 21c5-9 9-15 15-18l3 3c-3 6-9 10-15 13M3 21l5-3"/>',font:'<path d="M4 19L10 5l6 14M6.300 14h7.500M18 9v10M15 9h6"/>',pin:'<path d="M8 3h8l-1 7 4 4H5l4-4zM12 14v7"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>',shape:'<circle cx="8" cy="8" r="5"/><rect x="11" y="11" width="10" height="10" rx="2"/>',group:'<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>'};
+const icon=k=>`<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
+/* 상황에 맞는 버튼을 다섯 개까지만 고른다 */
+UI.bar=()=>{const L=ED.selObjs();if(!L.length)return[];const o=L.length===1?L[0]:null,lock=L.some(q=>q.lock),D=['del','','지우기','del'],M=['more','more','더 보기','more'],U=['dup','','하나 더','dup'],F=['unlock','','고정 풀기','pin'],up=ED.nextOver(1)>=0?[['order','up','위로','up']]:[],dn=ED.nextOver(-1)>=0?[['order','down','아래로','down']]:[];
+  if(!o)return lock?[F,D,M]:[['group','','묶기','group'],U,D,M].filter(b=>b[0]!=='group'||!allSame(L));
+  if(o.type==='clock')return[['menu','plan','시간 고치기','time'],['more','face','모양','shape'],...(lock?[F]:[]),M];
+  if(o.type==='plan'){const c=WP.forms[o.form].cell;return c?[['edit','','고치기','edit'],['ink','','펜으로 쓰기','pen'],['more','face','모양','shape'],...(lock?[F]:[]),M]:[['menu','plan','시간 고치기','time'],['more','face','모양','shape'],...(lock?[F]:[]),M];}
+  if(o.type==='frame')return[['menu','bg','바꾸기','shape'],D];if(lock)return[F,D,M];
+  if(o.type==='memo')return[['edit','','고치기','edit'],['ink','','펜으로 쓰기','pen'],['more','font','글씨','font'],D,M];
+  if(o.type==='name')return[['edit','','고치기','edit'],['ink','','펜으로 쓰기','pen'],['more','font','모양','shape'],D,M];
+  if(o.type==='text')return[['edit','','고치기','edit'],['more','font','글씨','font'],U,D,M];
+  return[...up,...dn,U,D,M];};
+UI.barHTML=()=>UI.bar().map(([d,v,n,i])=>`<button data-do="${d}" data-v="${v}" ${S.more&&d==='more'&&S.more===v?'class="on"':''}>${icon(i)}<span>${n}</span></button>`).join('');
+const allSame=L=>L[0].gid&&L.every(o=>o.gid===L[0].gid);
+/* ---------- 왼쪽에 열리는 칸 ---------- */
+const range=(k,n,a,b,st,v)=>`<label class="f"><span>${n}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${esc(v)}" data-prop="${k}" data-num="1"></label>`;
+const seg=(k,L,c)=>`<div class="grid${L.length===2?2:L.length===4?4:3}">${L.map(([v,n])=>`<button class="btn ${String(c)===String(v)?'on':''}" data-do="prop" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
+const ck=(k,n,v)=>`<label class="ck"><input type="checkbox" data-prop="${k}" ${v?'checked':''}>${n}</label>`;
+const B=(d,n,v,c)=>`<button class="btn ${c||''}" data-do="${d}" data-v="${v||''}">${n}</button>`;
+const fonts=(cur,key)=>{const i=WP.fontList.findIndex(f=>f[0]===cur),n=S.fold.font||i>3?8:4;if(n>4)WP.fontList.slice(4).forEach(f=>WP.fonts[f[0]]||WP.loadFont(f[0]).catch(()=>{}));return`<div class="grid2">${WP.fontList.slice(0,n).map(([k,nm])=>{const r=WP.textArt({text:nm,font:k,size:40});return`<button class="cell ${cur===k?'on':''}" style="height:54px" data-do="setfont" data-k="${key}" data-v="${k}" aria-label="${nm}">${UI.art(r.nodes,r.w,r.h,r.w*.6,r.h*.6,2)}</button>`;}).join('')}</div>${n>4?'':UI.fold('font',()=>'')}`;};
+const size=()=>`<div class="grid2">${B('scale','작게','.87')}${B('scale','크게','1.15')}</div>`;
+const F={
+ font:o=>{
+  if(o.type==='text')return`<h2>글씨</h2>${size()}<h3>모양</h3><div class="grid2">${WP.styles.slice(0,S.fold.sty||['balloon','double','block'].includes(o.style)?9:2).map(([k,n])=>`<button class="btn ${(o.style||'solid')===k?'on':''}" data-do="prop" data-k="style" data-v="${k}">${n}</button>`).join('')}</div>${S.fold.sty?'':UI.fold('sty',()=>'')}<h3>글꼴</h3>${fonts(o.font||'jua','font')}`;
+  if(o.type==='name')return`<h2>모양</h2><div class="grid2">${WP.nameStyles.map(([k,n])=>`<button class="btn ${o.style===k?'on':''}" data-do="prop" data-k="style" data-v="${k}">${n}</button>`).join('')}</div><h3>글꼴</h3>${fonts(o.font||'jua','font')}`;
+  const T=(S.ft||'t')==='t'&&!['free','blank'].includes(o.kind);return`<h2>글씨</h2><div class="tabs"><button class="${T?'on':''}" data-do="ft" data-v="t">제목</button><button class="${T?'':'on'}" data-do="ft" data-v="b">내용</button></div>${T?`${range('titleSize','크기',14,80,1,o.titleSize||24)}${seg('titleStyle',[['solid','검정'],['outline','색칠']],o.titleStyle||'solid')}<h3>글꼴</h3>${fonts(o.titleFont||'jua','titleFont')}`:`${range('size','크기',12,60,1,o.size||22)}<h3>글꼴</h3>${fonts(o.font||'gaegu','font')}`}`;},
+ face:o=>{const cir=o.type==='clock',tb=cir&&S.sh==='face',cur=cir?'circle':o.form,head=`<h2>모양</h2>${cir?`<div class="tabs"><button class="${tb?'':'on'}" data-do="sh" data-v="form">계획표</button><button class="${tb?'on':''}" data-do="sh" data-v="face">시계</button></div>`:''}`;
+  if(!tb)return`${head}<div class="grid2">${['circle',...Object.keys(WP.forms)].map(k=>`<button class="cell ${cur===k?'on':''}" style="height:104px" data-do="form" data-v="${k}">${formPic(k)}<span>${k==='circle'?'동그라미':WP.forms[k].n}</span></button>`).join('')}</div>`;
+  const L=WP.faceOrder,i=L.indexOf(o.face);return`${head}<div class="grid2">${L.slice(0,S.fold.face||i>5?99:6).map(k=>`<button class="cell ${o.face===k?'on':''}" style="height:108px" data-do="prop" data-k="face" data-v="${k}">${face(k)}<span>${WP.faces[k].name}</span></button>`).join('')}</div>${S.fold.face||i>5?'':UI.fold('face',()=>'')}`;},
+ edit:o=>{const f=o.fields||{grade:1,cls:1,num:1,name:1},w=S.doc.who;return`<h2>이름 칸</h2>${[['grade','학년',2],['cls','반',4],['num','번호',3],['name','이름',12]].map(([k,n,m])=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><label class="ck" style="width:84px;flex:none"><input type="checkbox" data-field="${k}" ${f[k]?'checked':''}>${n}</label><input type="text" data-who="${k}" maxlength="${m}" value="${esc(w[k])}" ${f[k]?'':'disabled'} aria-label="${n}"></div>`).join('')}`;},
+};
+const box=(k,n)=>UI.art(WP.box(k,150,100,4),150,100,76,52);
+const own={
+ memo:o=>{const L=WP.isList(o.kind),ru=o.kind==='lines'||o.kind==='letter',i=BO.indexOf(o.shape),n=S.fold.box||i>7?99:8;return`${L||ru?`<h3>${L?'개수':'줄 수'}</h3><div class="pager"><button class="btn" data-do="cnt" data-v="-1" aria-label="줄이기">－</button><b>${o.count||3}</b><button class="btn" data-do="cnt" data-v="1" aria-label="늘리기">＋</button></div>`:''}<h3>칸 모양</h3><div class="grid3">${BO.slice(0,n).map(k=>`<button class="cell ${o.shape===k?'on':''}" style="height:84px" data-do="prop" data-k="shape" data-v="${k}">${box(k)}<span>${WP.boxShapes[k].name}</span></button>`).join('')}</div>${n>8?'':UI.fold('box',()=>'')}${o.kind!=='title'&&o.kind!=='draw'?`<h3>컴퓨터로 쓴 글</h3>${seg('mode',[['all','다 보이기'],['title','제목만'],['empty','다 숨기기']],o.mode||'all')}`:''}${o.ink?B('noink','펜 글씨 지우기','','wide'):''}`;},
+ text:o=>`<h3>휘기</h3>${seg('curve',[['none','곧게'],['arc','아치'],['wave','물결']],o.curve||'none')}${(o.curve||'none')!=='none'?range('bend','많이 휘기',o.curve==='arc'?-100:5,100,1,o.bend===undefined?40:o.bend):''}${S.fold.tx2?`<h3>글자 뒤</h3>${seg('deco',[['none','없음'],['ribbon','리본'],['bubble','말풍선'],['cloud','구름'],['scroll','두루마리'],['sign','팻말']],o.deco||'none')}${range('bold','굵기',0,4,.5,o.bold||0)}${range('ow','선 굵기',1,7,.2,o.ow||2.4)}${range('sp','글자 사이',-10,60,1,o.sp||0)}${range('lead','줄 사이',80,220,5,o.lead||120)}${range('sx','가로 늘이기',.4,2.5,.05,o.sx||1)}${range('sy','세로 늘이기',.4,2.5,.05,o.sy||1)}<h3>줄 맞추기</h3>${seg('align',[['l','왼쪽'],['c','가운데'],['r','오른쪽']],o.align||'c')}`:''}`,
+ clock:o=>`<h3>시계 안</h3>${ck('labels','할 일 이름',o.labels!==false)}${ck('icons','그림',o.icons!==false)}${ck('lines','나누는 선',o.lines!==false)}`,
+ plan:o=>o.form==='month'?`<h3>달</h3><div class="pager"><button class="btn" data-do="mon" data-v="-1" aria-label="앞 달">◀</button><b>${(o.ym||WP.ymNext()).split('-')[1]}월</b><button class="btn" data-do="mon" data-v="1" aria-label="다음 달">▶</button></div>${o.ink?B('noink','펜 글씨 지우기','','wide'):''}`:o.form==='week'?(o.ink?B('noink','펜 글씨 지우기','','wide'):''):`<h3>계획표 안</h3>${ck('labels','할 일 이름',o.labels!==false)}${ck('icons','그림',o.icons!==false)}${ck('lines','내가 정한 시간',o.lines!==false)}`,
+ shape:o=>`<h3>선 굵기</h3>${range('lw','',1,14,.5,o.lw||3)}${(WP.shapes[o.shape]||{}).line?'':`<h3>안쪽</h3>${seg('fill',[['true','흰색'],['false','비우기']],o.fill!==false)}`}`,
+ sticker:o=>`${range('lw','선 굵기',.5,2.2,.1,o.lw||1)}<div style="height:8px"></div>${B('fav',UI.isFav(o.sid)?'찜 풀기':'찜하기','','wide')}`,
+ char:()=>`<h3>캐릭터</h3><div class="grid2">${B('charedit','고치기')}${B('savemine','내 그림에 넣기')}</div>`,
+ draw:o=>`<h3>그림</h3><div class="grid2">${B('drawmore','이어서 그리기')}${B('savemine','스티커로 만들기')}</div><h3>안쪽</h3>${seg('fill',[['false','비우기'],['true','흰색']],!!o.fill)}`,
+};
+const BO=['round','rect','cloud','spiral','sticky','bubble','sign','none'].concat(WP.boxOrder.filter(k=>!['round','rect','cloud','spiral','sticky','bubble','sign','none'].includes(k)));
+function more(L,o){const lock=L.some(q=>q.lock),g=L.some(q=>q.gid),up=ED.nextOver(1)>=0,dn=ED.nextOver(-1)>=0,inBar=new Set(UI.bar().map(b=>b[0]+b[1]));
+  return`<h2>${o?esc(UI.nameOf(o)):`${L.length}개`}</h2>${lock?B('unlock','고정 풀기','','wide on'):`<div class="grid2">${B('scale','작게','.87')}${B('scale','크게','1.15')}${B('turn','왼쪽으로 돌리기','-15')}${B('turn','오른쪽으로 돌리기','15')}${o&&o.rot?B('rot0','똑바로','','wide'):''}</div>`}
+  ${o&&own[o.type]?own[o.type](o):''}
+  ${!o&&L.every(q=>q.type==='draw')?B('savemine','스티커로 만들기','','wide'):''}
+  <h3>놓기</h3><div class="grid2">${up&&!inBar.has('orderup')?B('order','위로','up'):''}${dn&&!inBar.has('orderdown')?B('order','아래로','down'):''}${inBar.has('dup')?'':B('dup','하나 더')}${lock?'':B('flip','뒤집기')+B('lock','고정하기')}${g?B('ungroup','묶음 풀기'):''}${lock?'':B('align','가로 가운데','c')+B('align','세로 가운데','m')}</div>
+  ${o&&o.type!=='text'?'':S.fold.tx2&&o?'':UI.fold(o?'tx2':'al',()=>`<h3>줄 맞추기</h3><div class="grid2">${[['l','왼쪽'],['r','오른쪽'],['t','위쪽'],['b','아래쪽']].map(([k,n])=>B('align',n,k)).join('')}${L.length>2?B('align','가로 간격 같게','dx')+B('align','세로 간격 같게','dy'):''}</div>`)}`;}
+const fp={};UI.formPic=k=>formPic(k);const demo=()=>({plan:WP.plan.sample().slice(0,7),week:{},month:{}});function formPic(k){if(fp[k])return fp[k];if(k==='circle')return fp[k]=face('simple');const o={type:'plan',form:k,w:300,h:['week','month','diary','train'].includes(k)?270:330},r=WP.planArt(o,demo());return fp[k]=UI.art(r.nodes,o.w,o.h,76*o.w/330,76*o.h/330,4);}
+const fc={};function face(k){if(fc[k])return fc[k];const r=WP.clockArt({type:'clock',face:k,w:120},[]),q=72/Math.max(120,r.h);return fc[k]=UI.art(r.nodes,120,r.h,120*q,r.h*q,2);}
+const key=()=>S.more+[...S.sel].join()+JSON.stringify(S.fold);let selKey='';
+UI.insp=force=>{const el=$('#insp'),sk=[...S.sel].join();if(sk!==selKey){selKey=sk;S.more=null;}
+  const L=ED.selObjs(),o=L.length===1?L[0]:null;if(!S.more||!L.length||S.mode==='draw'){el.hidden=true;el.innerHTML='';S.inspKey='';return;}
+  const a=document.activeElement;if(!force&&a&&el.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='checkbox'&&S.inspKey===key())return;
+  const y=S.inspKey.split('{')[0]===key().split('{')[0]?el.scrollTop:0;S.inspKey=key();el.hidden=false;el.innerHTML=`<button class="x" data-do="lessinsp" aria-label="닫기">×</button>`+(S.more!=='more'&&o&&F[S.more]?F[S.more](o):more(L,o));el.scrollTop=y;};S.inspKey='';
+/* 명령 */
+Object.assign(A,{sh:e=>{S.sh=e.dataset.v;S.fold={};UI.insp(true);},
+ form:e=>{const o=ED.selObjs()[0],k=e.dataset.v;if((o.type==='clock'?'circle':o.form)===k)return;const p=WP.toForm(o,k);if(o.type==='plan'&&WP.forms[o.form].cell){const ks=Object.assign({},S.doc.inks);if(o.ink)ks[WP.inkKey(o)]=o.ink;else delete ks[WP.inkKey(o)];ED.set({inks:ks});}const ik=(S.doc.inks||{})[WP.inkKey({form:k,ym:o.ym})];if(ik)p.ink=ik;ED.upd(o.id,p);ED.upd(o.id,q=>ED.clampPos(q));ED.commit();S.sh='form';if(S.panel==='plan')UI.panel();UI.insp(true);},
+ mon:e=>{const o=ED.selObjs()[0],[y,m]=(o.ym||WP.ymNext()).split('-').map(Number),d=new Date(y,m-1+ +e.dataset.v,1);const ym=`${d.getFullYear()}-${d.getMonth()+1}`,ks=Object.assign({},S.doc.inks);if(o.ink)ks[WP.inkKey(o)]=o.ink;else delete ks[WP.inkKey(o)];ED.set({inks:ks});ED.upd(o.id,{ym,ink:ks[WP.inkKey({form:'month',ym})]});ED.commit();UI.insp(true);},
+ more:e=>{const v=e.dataset.v;S.fold={};S.more=S.more===v?null:v;UI.insp(true);ED.renderOv();},lessinsp:()=>{S.more=null;UI.insp(true);ED.renderOv();},ft:e=>{S.ft=e.dataset.v;UI.insp(true);},
+ dup:ED.dup,del:()=>ED.remove(),order:e=>ED.order(e.dataset.v),flip:ED.flip,lock:()=>{ED.lock(1);UI.toast('고정했어요.');},unlock:()=>{ED.lock(0);UI.toast('이제 움직일 수 있어요.');UI.insp(true);},group:ED.group,ungroup:ED.ungroup,align:e=>ED.align(e.dataset.v),scale:e=>ED.scale(+e.dataset.v),turn:e=>ED.turn(+e.dataset.v),
+ rot0:()=>{ED.upd([...S.sel],{rot:0});ED.commit();UI.insp(true);},
+ prop:e=>{const k=e.dataset.k;let v=e.dataset.v;if(v==='true')v=true;if(v==='false')v=false;ED.upd([...S.sel],{[k]:v});ED.commit();UI.insp(true);},
+ setfont:async e=>{const {k,v}=e.dataset;try{await WP.loadFont(v);}catch(x){return UI.toast('글꼴을 못 불러왔어요.');}ED.upd([...S.sel],{[k]:v});ED.commit();UI.insp(true);},
+ cnt:e=>{const o=ED.selObjs()[0];ED.upd(o.id,{count:Math.max(1,Math.min(12,(o.count||3)+ +e.dataset.v))});ED.commit();UI.insp(true);},
+ noink:()=>{ED.upd([...S.sel],{ink:undefined});ED.commit();UI.insp(true);UI.toast('지웠어요.','되돌리기',ED.undo);},
+ charedit:()=>UI.charEdit(ED.selObjs()[0]),drawmore:()=>{const o=ED.selObjs()[0];S.cur=null;if(o.rot||o.flip||Math.abs(o.w-o.bw)>.5||Math.abs(o.h-o.bh)>.5){const m=ED.mergeDraw([o]);ED.upd(o.id,Object.assign({flip:false},m));ED.commit();}S.cur=o.id;S.panel='draw';ED.mode('draw');UI.rail();UI.panel();}});
+/* ---------- 칸에 펜으로 쓰기: 칸을 크게 열고, 쓴 글씨는 칸에 붙는다 ---------- */
+let ink=null;
+A.ink=()=>{ED.endEdit();const o=ED.selObjs()[0];if(!o)return;const k=o.ink?[o.w/o.ink.w,o.h/o.ink.h]:[1,1];ink={id:o.id,w:o.w,h:o.h,tool:'pen',s:o.ink?o.ink.s.map(s=>({t:'pen',w:s.w*Math.sqrt(k[0]*k[1]),p:s.p.map((v,i)=>v*k[i%2])})):[],hist:[]};
+  UI.dialog(`<div class="mh"><h2>펜으로 쓰기</h2><span class="grow"></span><button class="btn" data-do="inkundo">되돌리기</button><button class="btn" id="inkE" data-do="inkerase">지우개</button><button class="btn red" data-do="inkclear">모두 지우기</button><button class="big" style="width:auto;margin:0 0 4px;padding:8px 26px" data-do="inkdone">다 썼어요</button></div><div class="inkw"><svg id="inks" viewBox="-6 -6 ${o.w+12} ${o.h+12}" stroke-linecap="round" stroke-linejoin="round"><g>${WP.toSVG(WP.build(Object.assign({},o,{ink:undefined,flip:false}),S.doc).nodes)}</g><g id="inkg"></g></svg></div>`,'',true);
+  const sv=$('#inks');let id=null,q=null,pt=null;const P=e=>{const m=sv.getScreenCTM().inverse();return[e.clientX*m.a+e.clientY*m.c+m.e,e.clientX*m.b+e.clientY*m.d+m.f];},in1=(v,i)=>Math.max(0,Math.min(i%2?ink.h:ink.w,v));
+  const rub=p=>{const r=Math.max(7,ink.h*.035),n=ink.s.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-p[0],s.p[i+1]-p[1])<r)return false;return true;});if(n.length!==ink.s.length){ink.s=n;inkDraw();}};
+  sv.addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType==='pen'){S.penDown=true;S.penT=performance.now();if(pt==='touch'){id=null;q=null;}}if(ED.palm(e)||id!==null)return;id=e.pointerId;pt=e.pointerType;sv.setPointerCapture(id);ink.hist.push(ink.s);if(ink.hist.length>60)ink.hist.shift();const p=P(e);if(ink.tool==='erase'){rub(p);return;}q=p.map(in1);inkDraw(q);});
+  sv.addEventListener('pointermove',e=>{if(e.pointerType==='pen')S.penT=performance.now();if(e.pointerId!==id)return;for(const c of(e.getCoalescedEvents?e.getCoalescedEvents():[e]).concat(e)){const p=P(c);if(ink.tool==='erase'){rub(p);continue;}const n=q.length;if(Math.hypot(p[0]-q[n-2],p[1]-q[n-1])>.8)q.push(...p.map(in1));}if(q)inkDraw(q);});
+  const end=e=>{if(e.pointerType==='pen'){S.penDown=false;S.penT=performance.now();}if(e.pointerId!==id)return;id=null;if(q){ink.s=ink.s.concat([{t:'pen',w:IW(),p:q.map(v=>Math.round(v*10)/10)}]);q=null;}inkDraw();};sv.addEventListener('pointerup',end);sv.addEventListener('pointercancel',end);inkDraw();};
+const IW=()=>2.3;const inkDraw=q=>{const g=$('#inkg');if(g)g.innerHTML=WP.toSVG([].concat(...(q?ink.s.concat([{t:'pen',w:IW(),p:q}]):ink.s).map(s=>WP.strokeNodes(s))));};
+A.inkundo=()=>{if(ink.hist.length){ink.s=ink.hist.pop();inkDraw();}};A.inkclear=()=>{ink.hist.push(ink.s);ink.s=[];inkDraw();};A.inkerase=()=>{ink.tool=ink.tool==='erase'?'pen':'erase';$('#inkE').classList.toggle('on',ink.tool==='erase');};
+A.inkdone=()=>{const k=ink;ink=null;UI.close();if(!ED.get(k.id))return;ED.upd(k.id,{ink:k.s.length?{w:k.w,h:k.h,s:k.s}:undefined});ED.commit();};
+/* ---------- 종이 위에서 바로 쓰기 ---------- */
+let ed=null;
+ED.endEdit=()=>{if(!ed)return;const e=ed;ed=null;e.el.remove();ED.commit();UI.insp(true);if(S.panel==='plan')UI.panel();};
+const place=(el,o,z)=>{const w=$('#stagewrap').getBoundingClientRect(),s=$('#svg').getBoundingClientRect(),c=ED.toPage(o,z.x+z.w/2,z.y+z.h/2),W=Math.max(150,z.w*S.zoom+14),H=Math.max(38,z.h*S.zoom+8);el.style.width=W+'px';el.style.height=H+'px';el.style.left=Math.max(6,Math.min(w.width-W-6,s.left-w.left+c.x*S.zoom-W/2))+'px';el.style.top=Math.max(6,Math.min(w.height-H-6,s.top-w.top+c.y*S.zoom-H/2))+'px';};
+function inline(o,z,val,multi,on,next){ED.endEdit();const el=document.createElement(multi?'textarea':'input');if(!multi)el.type='text';el.className='inline';el.value=val||'';el.maxLength=multi?600:80;el.setAttribute('aria-label','종이에 바로 쓰기');place(el,o,z);el.style.fontSize=Math.max(15,Math.min(26,(z.fs||22)*S.zoom))+'px';if(o.type==='text')el.style.textAlign='center';$('#stagewrap').appendChild(el);ed={el};
+  el.addEventListener('input',()=>on(el.value));el.addEventListener('blur',()=>{if(ed&&ed.el===el)ED.endEdit();});
+  el.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();ED.endEdit();}else if((e.key==='Enter'&&(!multi||e.ctrlKey))||(e.key==='Tab'&&next)){e.preventDefault();ED.endEdit();next&&next();}});
+  el.focus({preventScroll:true});el.select();}
+ED.startEdit=(o,p,again)=>{o=ED.get(o.id);if(!o)return;const c=ED.built(o.id);
+  if(o.type==='text'){if(!S.sel.has(o.id))ED.select([o.id]);inline(o,{x:0,y:0,w:o.w,h:Math.max(o.h,40),fs:o.size*.7},o.text,true,v=>ED.upd(o.id,{text:v||' '}));return;}
+  if(o.type==='memo'){if(!S.sel.has(o.id))ED.select([o.id]);ED.renderNow();const Z=(ED.built(o.id).r.zones||[]);if(!Z.length)return;let i=0;if(p){const q=ED.toLocal(o,p.x,p.y);let b=1e9;Z.forEach((z,j)=>{const d=Math.hypot(Math.max(z.x-q.x,0,q.x-z.x-z.w),Math.max(z.y-q.y,0,q.y-z.y-z.h));if(d<b){b=d;i=j;}});}zone(o.id,Z,i);return;}
+  if(o.type==='name'){ED.select([o.id]);S.more='edit';UI.insp(true);const f=$('#insp [data-who]:not(:disabled)');if(f){f.focus();f.select();}return;}
+  if(o.type==='plan'){ED.renderNow();const Z=ED.built(o.id).r.zones||[];if(!Z.length)return;let i=0;if(p){const q=ED.toLocal(o,p.x,p.y);if(o.flip)q.x=o.w-q.x;let b=1e9;Z.forEach((z,j)=>{const d=Math.hypot(Math.max(z.x-q.x,0,q.x-z.x-z.w),Math.max(z.y-q.y,0,q.y-z.y-z.h));if(d<b){b=d;i=j;}});}
+    if(Z[i].k==='cell'){if(!S.sel.has(o.id))ED.select([o.id]);cellEdit(o.id,i);return;}if(p&&Z[i].id)S.act=Z[i].id;UI.open('plan');const f=S.act&&$(`[data-act="${S.act}"]`);if(f)f.scrollIntoView({block:'nearest'});return;}
+  if(o.type==='clock'){const q=p?ED.toLocal(o,p.x,p.y):null;if(q){const g=WP.clockGeom(o);if(o.flip)q.x=o.w-q.x;let a=Math.atan2(q.x-g.cx,-(q.y-g.cy));if(a<0)a+=Math.PI*2;const t=WP.plan.slots(S.doc.plan)[Math.floor(a/(Math.PI*2)*48)%48];if(Math.hypot(q.x-g.cx,q.y-g.cy)<g.R&&t)S.act=t;}UI.open('plan');UI.panel();const f=S.act&&$(`[data-act="${S.act}"]`);if(f)f.scrollIntoView({block:'nearest'});return;}
+  if(again)return;if(o.type==='draw'){ED.select([o.id]);A.drawmore();}else if(o.type==='char')UI.charEdit(o);};
+/* 일주일·달력 칸: 글은 작품에 저장되어 도안을 바꿔도 남는다 */
+function cellEdit(id,i){const o=ED.get(id),Z=ED.built(id).r.zones,z=Z[i],k=WP.forms[o.form].cell;inline(o,Object.assign({fs:24},z),(S.doc[k]||{})[z.i],false,v=>ED.set({[k]:Object.assign({},S.doc[k],{[z.i]:v})}),i+1<Z.length?()=>{ED.renderNow();cellEdit(id,i+1);}:null);}
+function zone(id,Z,i){const o=ED.get(id),z=Z[i];if(!o||!z)return;if((o.mode||'all')!=='all'&&!(o.mode==='title'&&z.k==='title')){ED.upd(id,{mode:'all'});}
+  const nx=i+1<Z.length?()=>{ED.renderNow();const q=ED.built(id).r.zones;zone(id,q,i+1);}:null;
+  if(z.k==='item')inline(o,z,(o.items||[])[z.i],false,v=>ED.upd(id,q=>{const a=(q.items||[]).slice();while(a.length<=z.i)a.push('');a[z.i]=v;return{items:a};}),nx);
+  else if(z.k==='body')inline(o,z,o.body,true,v=>ED.upd(id,{body:v}));
+  else inline(o,Object.assign({fs:o.titleSize},z),z.k==='to'&&o.to===undefined?'○○에게':z.k==='from'&&o.from===undefined?'○○가':o[z.k],false,v=>ED.upd(id,{[z.k]:v}),nx);}
+})();
