@@ -27,7 +27,7 @@ WP.makePDF=async(nodes,title)=>{
 };
 WP.paint=(g,nodes,k)=>{g.setTransform(k,0,0,k,0,0);g.lineCap=g.lineJoin='round';
   for(const n of nodes){const p=new Path2D(WP.str(n.c));if(n.f){g.fillStyle=n.f;g.fill(p);}if(n.s&&n.w>0){g.strokeStyle=n.s;g.lineWidth=n.w;g.setLineDash(n.da||[]);g.stroke(p);}}};
-WP.makeCanvas=(nodes,width)=>{const c=document.createElement('canvas');c.width=width;c.height=Math.ceil(width*297/210);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);WP.paint(g,nodes,width/840);return c;};
+WP.makeCanvas=(nodes,width)=>{const c=document.createElement('canvas');c.width=width;c.height=Math.ceil(width*297/210);const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);WP.paint(g,nodes,width/840);return c;};
 /* 300dpi 정보(pHYs)를 넣은 PNG */
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 WP.makePNG=async nodes=>{const c=WP.makeCanvas(nodes,2480),b=await new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error('그림을 만들지 못했어요')),'image/png'));

@@ -37,12 +37,18 @@ ED.toLocal=toLocal;ED.toPage=toPage;
 const LIGHT=new Set(['x','y','rot','lock','gid','tpl','auto','u']);
 function same(a,b){if(a===b)return true;for(const k in a)if(!LIGHT.has(k)&&a[k]!==b[k])return false;for(const k in b)if(!(k in a)&&!LIGHT.has(k))return false;return true;}
 ED.built=id=>cache.get(id);
+/* 그림 조각을 하나씩 견주어 달라진 조각만 바꾼다. 약한 크롬북에서 그래픽 부담을 줄인다 */
+const elOf=s=>{const g=document.createElementNS(NS,'g');g.innerHTML=s;return g.firstChild;};
+function patch(c,nodes){const A=c.parts||[],B=nodes.map(n=>WP.toSVG([n])).filter(Boolean),el=c.el;c.parts=B;if(!A.length||el.childNodes.length!==A.length){el.innerHTML=B.join('');return;}
+  let i=0,a=A.length,b=B.length;while(i<a&&i<b&&A[i]===B[i])i++;while(a>i&&b>i&&A[a-1]===B[b-1]){a--;b--;}
+  const K=[...el.childNodes].slice(i,a),end=el.childNodes[a]||null;for(let j=i;j<b;j++){const o=K[j-i];if(!o)el.insertBefore(elOf(B[j]),end);else if(A[j]!==B[j])el.replaceChild(elOf(B[j]),o);}for(let j=b-i;j<K.length;j++)K[j].remove();}
+ED.active=()=>!!act;
 let raf=0;ED.render=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ED.renderNow();});};
 ED.renderNow=()=>{if(!lay)return;const d=S.doc,seen=new Set();let prev=null;
   for(const o of d.objs){seen.add(o.id);let c=cache.get(o.id);
     if(!c){c={el:document.createElementNS(NS,'g')};c.el.setAttribute('data-id',o.id);cache.set(o.id,c);}
     const dep=o.type==='clock'?d.plan:o.type==='name'?d.who:o.type==='plan'?(o.form==='week'?d.week:o.form==='month'?d.month:d.plan):null;
-    if(!c.o||c.dep!==dep||c.fv!==fontVer||!same(c.o,o)){try{c.r=WP.build(o,d);}catch(e){console.error(e);c.r={nodes:[],w:o.w,h:o.h};}c.el.innerHTML=WP.toSVG(c.r.nodes);c.dep=dep;c.fv=fontVer;}
+    if(!c.o||c.dep!==dep||c.fv!==fontVer||!same(c.o,o)){try{c.r=WP.build(o,d);}catch(e){console.error(e);c.r={nodes:[],w:o.w,h:o.h};}patch(c,c.r.nodes);c.dep=dep;c.fv=fontVer;}
     c.o=o;const m=WP.objMat(o,c.r.w,c.r.h);c.el.setAttribute('transform','matrix('+m.map(v=>Math.round(v*1e4)/1e4).join(' ')+')');
     const want=prev?prev.nextSibling:lay.firstChild;if(want!==c.el)lay.insertBefore(c.el,want);prev=c.el;}
   for(const [k,c] of cache)if(!seen.has(k)){c.el.remove();cache.delete(k);}
@@ -54,6 +60,8 @@ let guides=[],marq=null,live=null;
 const free=o=>['memo','name','shape','text','draw','frame','plan'].includes(o.type);
 ED.selBox=()=>{const L=ED.selObjs();if(!L.length)return null;if(L.length===1){const o=L[0];return{x:o.x,y:o.y,w:o.w,h:o.h,rot:o.rot||0,one:o};}const u=union(L);return{x:u.x+u.w/2,y:u.y+u.h/2,w:u.w,h:u.h,rot:0};};
 ED.renderOv=()=>{if(!ov)return;const z=S.zoom,k=1/z,L=ED.selObjs();let h='';
+  // 시간 선을 끄는 동안에는 잡은 점만 그린다. 전체 테두리와 다른 점은 손을 떼면 다시 나온다
+  if(act&&act.k==='clock'&&act.to!==undefined&&L[0]){const o=L[0],g=WP.clockGeom(o),t=act.to/48*Math.PI*2;ov.innerHTML=`<g transform="translate(${o.x} ${o.y}) rotate(${o.rot||0}) scale(${o.flip?-1:1} 1) translate(${-o.w/2} ${-o.h/2})"><circle cx="${g.cx+.86*g.R*Math.sin(t)}" cy="${g.cy-.86*g.R*Math.cos(t)}" r="${13*k}" fill="#C9412F" stroke="#fff" stroke-width="${2.2*k}"/></g>`;return;}
   if(S.showSafe||S.out)h+=`<rect x="${SF}" y="${SF}" width="${PW-2*SF}" height="${PH-2*SF}" fill="none" stroke="${S.out?'#C9412F':'#3F7F78'}" stroke-width="${1.4*k}" stroke-dasharray="${6*k} ${5*k}"/>`;
   if(S.mode==='select'){
     if(L.length>1)for(const o of L)h+=`<rect transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})" x="${-o.w/2}" y="${-o.h/2}" width="${o.w}" height="${o.h}" fill="none" stroke="#2F7FB8" stroke-width="${1*k}" stroke-dasharray="${3*k} ${3*k}"/>`;
@@ -134,8 +142,8 @@ function move(e){
   if(act.k==='rot'){const b=act.b;let a=Math.atan2(p.x-b.x,-(p.y-b.y))*180/Math.PI;let d=a-(b.one?0:0);const base=b.rot;let r=b.one?a:a;if(e.shiftKey)r=Math.round(r/15)*15;else for(const q of[-180,-90,-45,0,45,90,180])if(Math.abs(r-q)<4)r=q;const del=r-base;
     const by=new Map(act.L.map(o=>[o.id,o]));ED.upd([...by.keys()],o=>{const s=by.get(o.id);if(b.one)return{rot:norm(r)};const c=Math.cos(rad(del)),n=Math.sin(rad(del)),x=s.x-b.x,y=s.y-b.y;return{rot:norm((s.rot||0)+del),x:b.x+x*c-y*n,y:b.y+x*n+y*c};});checkOut();return;}
   if(act.k==='size'){resize(p,e);checkOut();return;}
-  if(act.k==='clock'){const o=ED.get(act.o.id);if(!o)return;const q=toLocal(o,p.x,p.y),g=WP.clockGeom(o);if(o.flip)q.x=o.w-q.x;let a=Math.atan2(q.x-g.cx,-(q.y-g.cy));if(a<0)a+=Math.PI*2;const to=Math.round(a/(Math.PI*2)*48)%48,pl=WP.plan.drag(act.plan,act.id,act.edge,to);
-    if(JSON.stringify(pl)!==JSON.stringify(S.doc.plan))ED.set({plan:pl});emit('time:'+WP.plan.fmt(to,S.doc.objs.some(o=>o.h12))+'|'+e.clientX+'|'+e.clientY);return;}
+  if(act.k==='clock'){const o=ED.get(act.o.id);if(!o)return;const q=toLocal(o,p.x,p.y),g=WP.clockGeom(o);if(o.flip)q.x=o.w-q.x;let a=Math.atan2(q.x-g.cx,-(q.y-g.cy));if(a<0)a+=Math.PI*2;const to=Math.round(a/(Math.PI*2)*48)%48;if(act.to===to)return;act.to=to;const pl=WP.plan.drag(act.plan,act.id,act.edge,to);
+    if(JSON.stringify(pl)!==JSON.stringify(S.doc.plan))ED.set({plan:pl});else ED.render();emit('time:'+WP.plan.fmt(to,S.doc.objs.some(o=>o.h12))+'|'+e.clientX+'|'+e.clientY);return;}
 }
 const norm=r=>{r=((r+180)%360+360)%360-180;return Math.round(r*10)/10;};
 function resize(p,e){const {b,h}=act,a=rad(b.rot),c=Math.cos(a),s=Math.sin(a),lx=(p.x-b.x)*c+(p.y-b.y)*s,ly=-(p.x-b.x)*s+(p.y-b.y)*c,ex=h.includes('e')?1:h.includes('w')?-1:0,ey=h.includes('s')?1:h.includes('n')?-1:0;

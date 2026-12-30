@@ -11,7 +11,7 @@ let cf=null;UI.confirm=(t,m,y,f,red)=>{cf=f;UI.dialog(`<h2>${t}</h2><p>${m}</p><
 let bz=0;UI.busy=v=>{clearTimeout(bz);if(v)bz=setTimeout(()=>UI.toast('여는 중'),350);};
 /* ---------- 자동 저장 ---------- */
 let dirty=false,tm=0,th='',tht=0;const mark=t=>$('#saved').textContent=t;
-const save=async()=>{clearTimeout(tm);if(!dirty||!S.wid)return;dirty=false;const doc=S.doc;if(Date.now()-tht>6000){try{th=WP.makeCanvas(WP.pageNodes(doc),130).toDataURL('image/png');tht=Date.now();}catch(e){}}
+const save=async()=>{clearTimeout(tm);if(!dirty||!S.wid)return;if(ED.active()&&!document.hidden){tm=setTimeout(save,700);return;}dirty=false;const doc=S.doc;if(Date.now()-tht>20000){try{th=WP.makeCanvas(WP.pageNodes(doc),130).toDataURL('image/png');tht=Date.now();}catch(e){}}
   const ok=await ST.put({id:S.wid,time:Date.now(),doc,thumb:th});ST.ls('last',S.wid);if(!dirty){ST.ls('rescue',null);mark(ok?'저장됨':'저장 안 됨');}};
 const touch=()=>{dirty=true;mark('저장 중');clearTimeout(tm);tm=setTimeout(()=>(window.requestIdleCallback||setTimeout)(save),700);};
 const rescue=()=>{if(dirty&&S.wid){ST.ls('rescue',{id:S.wid,time:Date.now(),doc:S.doc});ST.ls('last',S.wid);save();}};addEventListener('pagehide',rescue);document.addEventListener('visibilitychange',()=>{if(document.hidden)rescue();});UI.saveNow=async()=>{dirty=true;tht=0;await save();};
